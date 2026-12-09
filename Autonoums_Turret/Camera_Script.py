@@ -1,0 +1,67 @@
+import argparse
+import time
+from contextlib import ExitStack
+from pathlib import Path
+
+import cv2
+import serial
+from Object_Of_use import OBJECT_LABEL, ObjectDetector
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--label", default=OBJECT_LABEL)
+    parser.add_argument("--port")
+    args = parser.parse_args()
+
+    try:
+        detector = ObjectDetector(args.model, args.label)
+    except ValueError as error:
+        parser.error(str(error))
+
+    with ExitStack() as resources:
+        camera = cv2.VideoCapture(args.camera)
+        resources.callback(cv2.destroyAllWindows)
+        resources.callback(camera.release)
+        if not camera.isOpened():
+            raise SystemExit("Could not open the webcam. Check the camera index.")
+
+        board = None
+        if args.port:
+            board = resources.enter_context(serial.Serial(args.port, 9600, write_timeout=1))
+            time.sleep(2)
+
+        streaming = False
+        while True:
+            ok, frame = camera.read()
+            if not ok:
+                raise SystemExit("The webcam stopped delivering frames.")
+            if board and not streaming:
+                board.write(b"CAMERA_ON\n")
+                resources.callback(board.write, b"CAMERA_OFF\n")
+                streaming = True
+
+            height, width = frame.shape[:2]
+            center = (width // 2, height // 2)
+            status = "Preview only" if detector.model is None else "Searching"
+            box = detector.detect(frame)
+            if box is not None:
+                left, top, right, bottom = box
+                x = (left + right) // 2
+                y = (top + bottom) // 2
+                centered = abs(x - center[0]) <= 15 and abs(y - center[1]) <= 15
+                status = "Centered" if centered else "Found"
+                cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
+                cv2.circle(frame, (x, y), 4, (0, 255, 0), -1)
+
+            cv2.drawMarker(frame, center, (0, 255, 255), cv2.MARKER_CROSS, 22, 2)
+            cv2.putText(frame, status, (15, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
+            cv2.imshow("Webcam", frame)
+            if cv2.waitKey(1) & 255 in (27, ord("q")):
+                break
+
+
+if __name__ == "__main__":
+    main()

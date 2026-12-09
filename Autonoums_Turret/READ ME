@@ -1,0 +1,5 @@
+py Camera_Script.py --camera 0 --port COM5
+
+The command above is what you impiment into the terminal to start the camera video footage on your computer, switch the 0 to 1 when you connect the camera to your computer.
+
+COM5 is the name of the arduino on my computer but it might be different for you
