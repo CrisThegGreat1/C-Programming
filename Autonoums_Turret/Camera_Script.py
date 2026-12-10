@@ -34,6 +34,8 @@ def main():
             time.sleep(2)
 
         streaming = False
+        last_presence = None
+        next_update = 0.0
         while True:
             ok, frame = camera.read()
             if not ok:
@@ -47,14 +49,29 @@ def main():
             center = (width // 2, height // 2)
             status = "Preview only" if detector.model is None else "Searching"
             box = detector.detect(frame)
+            present = box is not None
+            if board and detector.model is not None and present != last_presence:
+                board.write(b"B\n" if present else b"N\n")
+                last_presence = present
+                next_update = 0.0
+            camera_message = "R\n"
             if box is not None:
                 left, top, right, bottom = box
                 x = (left + right) // 2
                 y = (top + bottom) // 2
-                centered = abs(x - center[0]) <= 15 and abs(y - center[1]) <= 15
+                dx = x - center[0]
+                dy = y - center[1]
+                camera_message = f"P,{dx},{dy}\n"
+                centered = abs(dx) <= 15 and abs(dy) <= 15
                 status = "Centered" if centered else "Found"
+                status += f"  dx={dx:+d}  dy={dy:+d} px"
                 cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
                 cv2.circle(frame, (x, y), 4, (0, 255, 0), -1)
+
+            now = time.monotonic()
+            if board and detector.model is not None and now >= next_update:
+                board.write(camera_message.encode("ascii"))
+                next_update = now + 0.1
 
             cv2.drawMarker(frame, center, (0, 255, 255), cv2.MARKER_CROSS, 22, 2)
             cv2.putText(frame, status, (15, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
