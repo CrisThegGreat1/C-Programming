@@ -73,6 +73,16 @@ bool playing = false;
 unsigned long startedAt = 0;
 byte nextNote = 0;
 String message;
+bool scanStepPending = false;
+int scanDirection = 1;
+
+void runCameraSearch() {
+  if (!scanStepPending) return;
+  scanStepPending = false;
+  if (panPosition >= panLimit) scanDirection = -1;
+  if (panPosition <= -panLimit) scanDirection = 1;
+  movePan(scanDirection, 12500);
+}
 
 void readCamera() {
   while (Serial.available()) {
@@ -82,6 +92,7 @@ void readCamera() {
         cameraActive = message == "CAMERA_ON";
         digitalWrite(LED_BUILTIN, cameraActive ? HIGH : LOW);
       }
+      scanStepPending = !manualMode && cameraActive && (message == "R" || message == "N");
       centered = cameraActive && isCentered(message.c_str());
       if (centered) lastPositionAt = millis();
       message = "";
@@ -106,6 +117,7 @@ void readButton(unsigned long now) {
   } else if (now - pressedAt < 700) {
     returningHome = false;
     manualMode = !manualMode;
+    scanStepPending = false;
     Serial.println(manualMode ? F("MODE_MANUAL") : F("MODE_AI"));
     digitalWrite(modeLed, manualMode ? LOW : HIGH);
     playing = false;
@@ -152,6 +164,7 @@ void loop() {
   unsigned long now = millis();
   readButton(now);
   if (manualMode) runManualMode();
+  else runCameraSearch();
   updateDisplay(now);
 }
 
