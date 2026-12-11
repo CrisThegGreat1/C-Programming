@@ -2,8 +2,8 @@
 
 const byte joystickX = A0;
 const byte joystickY = A1;
-const byte stepPin = 6;
-const byte directionPin = 7;
+const byte stepPin = 2;
+const byte directionPin = 3;
 const byte tiltPin = 9;
 const int panLimit = 200;
 const int xDeadZone = 55;
@@ -64,7 +64,7 @@ const int pitches[] = {392, 330, 294, 392};
 const int durations[] = {240, 90, 90, 360};
 const unsigned long noteStarts[] = {0, 275, 400, 525};
 
-bool manualMode = true;
+bool manualMode = false;
 bool rawButton = HIGH;
 bool stableButton = HIGH;
 unsigned long changedAt = 0;
